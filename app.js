@@ -72,13 +72,20 @@ function renderSetup() {
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
     el('button', { type: 'button', textContent: `+ ${name}`, onclick: () => addPlayer(name) })));
+  // Rewrites the field only when it differs, so that typing is not disturbed.
+  if (Number($('limit').value) !== (game.limit ?? 0)) $('limit').value = game.limit ?? '';
   $('start').disabled = game.players.length === 0;
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
 }
 
+function roundTitle({ round, limit }) {
+  const number = round + 1;
+  return number <= limit ? `Kolo ${number}/${limit}` : `${number}. kolo`;
+}
+
 function renderGame() {
   const { game } = state;
-  $('round').textContent = `${game.round + 1}. kolo`;
+  $('round').textContent = roundTitle(game);
   $('rounds').disabled = !g.hasScores(game);
   $('finish').disabled = !g.hasScores(game);
   $('scores').replaceChildren(...g.rows(game).map(({ name, text, total, leads, selected }, i) => {
@@ -164,6 +171,7 @@ $('add').onsubmit = (event) => {
   $('name').value = '';
   $('name').focus();
 };
+$('limit').oninput = () => update({ game: g.setLimit(state.game, Number($('limit').value)) });
 $('start').onclick = play;
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
@@ -176,7 +184,8 @@ for (const past of document.querySelectorAll('.past')) past.onclick = () => upda
 $('games-back').onclick = () => update({ screen: state.gamesFrom ?? 'setup' });
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
-$('finish').onclick = () => update({ ...s.finish(state, Date.now()), screen: 'results' });
+const finish = () => update({ ...s.finish(state, Date.now()), screen: 'results' });
+$('finish').onclick = finish;
 function pressKey(event) {
   const key = event.target.closest('button')?.dataset.key;
   if (!key) return;
@@ -184,8 +193,12 @@ function pressKey(event) {
 }
 // Keys react when a finger lands, because a click waits for it to lift and gets lost when two quick taps overlap.
 $('keypad').onpointerdown = (event) => { if (event.button === 0) pressKey(event); };
-// A click without a pointer (detail 0) comes from a keyboard.
-$('keypad').onclick = (event) => { if (event.detail === 0) pressKey(event); };
+$('keypad').onclick = (event) => {
+  // A click without a pointer (detail 0) comes from a keyboard.
+  if (event.detail === 0) pressKey(event);
+  // The results wait for the finger to lift, or it would tap the button that appears under it.
+  if (event.target.dataset.key === 'next' && g.isOver(state.game)) finish();
+};
 // The storage event covers a tab that is open, visibilitychange one that slept through the event.
 window.addEventListener('storage', sync);
 document.addEventListener('visibilitychange', sync);

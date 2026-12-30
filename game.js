@@ -3,8 +3,9 @@
 
 const MAX_DIGITS = 4;
 
-export function newGame(players) {
-  return { players, rounds: [{}], round: 0, player: 0, draft: null };
+// limit: the number of rounds in a tournament, or null for a game without an end.
+export function newGame(players, limit = null) {
+  return { players, limit, rounds: [{}], round: 0, player: 0, draft: null };
 }
 
 const filled = (round, name) => Object.hasOwn(round, name);
@@ -71,6 +72,7 @@ export function press(game, key) {
 }
 
 // Confirms the score, 0 when nothing is typed, and moves to the next player without one.
+// It stays in place when the tournament is over.
 export function next(game) {
   const { players, player, round } = game;
   const confirmed = filled(game.rounds[round], players[player]) ? game : write(game, '0');
@@ -81,7 +83,18 @@ export function next(game) {
   const start = round === last ? player + 1 : 0;
   const open = players.map((_, i) => (start + i) % players.length).find((i) => !filled(rounds[last], players[i]));
   if (open !== undefined) return showRound(confirmed, last, open);
+  if (isOver(confirmed)) return showRound(confirmed, round, player);
   return showRound({ ...confirmed, rounds: [...rounds, {}] }, rounds.length, 0);
+}
+
+// Whether everybody has a score in the last round of the tournament.
+export function isOver({ players, limit, rounds }) {
+  return Boolean(limit) && rounds.length >= limit && players.every((name) => filled(rounds.at(-1), name));
+}
+
+// Sets the number of rounds, also during a game. Anything but a whole number above 0 means no limit.
+export function setLimit(game, limit) {
+  return { ...game, limit: Number.isInteger(limit) && limit > 0 ? limit : null };
 }
 
 // Changes who plays. Scores of a removed player stay stored, so adding them back restores them.

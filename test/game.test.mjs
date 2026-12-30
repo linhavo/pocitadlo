@@ -35,3 +35,11 @@ test('correcting an old round skips the blank of a player who joined later', () 
   const game = g.next(type(g.showRound(joined, 0, 0), ['9']));
   assert.deepEqual([game.round, game.player], [1, 0]);
 });
+
+test('a tournament is over after its last round, and a higher limit continues it', () => {
+  const playing = enter(g.setLimit(g.newGame(['A', 'B']), 2), ['1'], ['2'], ['3']);
+  assert.equal(g.isOver(playing), false);
+  const over = enter(playing, ['4']);
+  assert.deepEqual([g.isOver(over), over.rounds.length], [true, 2]);
+  assert.equal(g.next(g.setLimit(over, 3)).round, 2);
+});

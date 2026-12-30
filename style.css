@@ -65,7 +65,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 #name { flex: 1; min-width: 0; }
 #known { display: flex; flex-wrap: wrap; gap: 8px; }
 #known button { border-style: dashed; background: none; }
+#tournament { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-left: 4px; }
+#limit { width: 72px; text-align: center; }
 footer { display: grid; gap: 8px; margin-top: auto; }
+#tournament + footer { margin-top: 0; }
 footer button { min-height: 60px; font-size: 20px; }
 
 /* Game */
