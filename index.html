@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Skóre</title>
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101512" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main id="setup" hidden>
+    <h1>Kdo hraje?</h1>
+    <ul id="players"></ul>
+    <form id="add">
+      <input id="name" aria-label="Jméno hráče" placeholder="Jméno" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+      <button>Přidat</button>
+    </form>
+    <div id="known"></div>
+    <footer>
+      <button type="button" id="start" class="primary">Hrát</button>
+    </footer>
+  </main>
+
+  <main id="game" hidden>
+    <header>
+      <h1 id="round" aria-live="polite"></h1>
+      <button type="button" id="rounds">Kola</button>
+      <button type="button" id="menu">Hráči</button>
+      <button type="button" id="finish">Konec</button>
+    </header>
+    <ul id="scores"></ul>
+    <div id="keypad">
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button type="button" data-key="back" aria-label="Smazat číslici">⌫</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" data-key="sign" aria-label="Změnit znaménko">±</button>
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" data-key="next" class="primary">Další</button>
+      <button type="button" data-key="0" class="zero">0</button>
+    </div>
+  </main>
+
+  <main id="history" hidden>
+    <h1>Kola</h1>
+    <div id="history-table" class="scroll"></div>
+    <footer>
+      <button type="button" class="back primary">Zpět do hry</button>
+    </footer>
+  </main>
+
+  <main id="results" hidden>
+    <h1>Výsledky</h1>
+    <div class="scroll">
+      <ol id="standings"></ol>
+      <div id="results-table"></div>
+    </div>
+    <footer>
+      <button type="button" id="again" class="primary">Nová hra</button>
+      <button type="button" class="back">Zpět do hry</button>
+    </footer>
+  </main>
+</body>
+</html>

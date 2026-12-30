@@ -1,1 +1,37 @@
-# pocitadlo
+# Počítadlo
+
+A score counter for games played in rounds, such as Ligretto or Scrabble. One person keeps the score on one phone. The UI is in Czech.
+
+Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen. After the first open, it works without a signal.
+
+## Use
+
+1. Add the players in seating order and tap **Hrát**.
+2. Type the score of the highlighted player and tap **Další**. For a negative score, tap **±**. For zero, tap only **Další**.
+3. When every player has a score, the next round starts by itself.
+4. When the game is over, tap **Konec** to see the results.
+5. Tap **Nová hra** to clear the scores and play again with the same players. **Zpět do hry** returns to the game and keeps the scores.
+
+- To enter scores out of order, tap a player.
+- To see all rounds, tap **Kola**. The results show the same table.
+- To correct a score, tap it in that table, type the new score and tap **Další**.
+- To add or remove a player during a game, tap **Hráči**. A removed player who comes back gets their scores back.
+- The crown marks the highest total. The app has no mode for games where the lowest total wins.
+
+## Design
+
+- Static files with no build step, dependencies or server state. Scores stay on the phone.
+- `game.js` holds the rules and has no DOM access. `app.js` draws the state and saves it to `localStorage` after every tap.
+- `sw.js` serves the app from a cache. A new version shows on the second start after a deploy. When you add a file, add it to `FILES` there.
+- Paths are relative, because GitHub Pages serves the app under `/pocitadlo/`.
+
+## Run locally
+
+```bash
+python3 -m http.server 8100   # http://localhost:8100
+node --test test/game.test.mjs
+```
+
+## Deploy
+
+GitHub Pages serves the root of `main`, so a push to `main` deploys the app.
