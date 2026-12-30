@@ -57,6 +57,7 @@ function el(tag, props = {}, ...children) {
 function render() {
   for (const main of document.querySelectorAll('main')) main.hidden = main.id !== state.screen;
   $('not-saved').hidden = !notSaved;
+  for (const past of document.querySelectorAll('.past')) past.hidden = state.games.length === 0;
   SCREENS[state.screen]();
   keepAwake();
 }
@@ -71,7 +72,6 @@ function renderSetup() {
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
     el('button', { type: 'button', textContent: `+ ${name}`, onclick: () => addPlayer(name) })));
-  $('past').hidden = state.games.length === 0;
   $('start').disabled = game.players.length === 0;
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
 }
@@ -171,8 +171,9 @@ $('again').onclick = () => {
   // Asks the browser not to clear the saved games when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 };
-$('past').onclick = () => update({ screen: 'games' });
-$('games-back').onclick = () => update({ screen: 'setup' });
+// gamesFrom: the screen that opened the finished games, so that Zpět returns there.
+for (const past of document.querySelectorAll('.past')) past.onclick = () => update({ screen: 'games', gamesFrom: state.screen });
+$('games-back').onclick = () => update({ screen: state.gamesFrom ?? 'setup' });
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
 $('finish').onclick = () => update({ ...s.finish(state, Date.now()), screen: 'results' });

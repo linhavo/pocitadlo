@@ -10,7 +10,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 2. Type the score of the highlighted player and tap **Další**. For a negative score, tap **±**. For zero, tap only **Další**.
 3. When every player has a score, the next round starts by itself.
 4. When the game is over, tap **Konec** to see the results.
-5. Tap **Nová hra** to clear the scores and play again with the same players. The finished game stays in **Hráči → Odehrané hry**. **Zpět do hry** returns to the game and keeps the scores.
+5. Tap **Nová hra** to clear the scores and play again with the same players. The finished game stays in **Odehrané hry**, which opens from the results and from **Hráči**. **Zpět do hry** returns to the game and keeps the scores.
 
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.
