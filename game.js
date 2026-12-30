@@ -20,8 +20,13 @@ export function hasScores(game) {
 // Rounds with at least one score, each as its index and the players' scores in seating order.
 export function history(game) {
   return game.rounds
-    .map((round, index) => ({ index, scores: game.players.map((name) => round[name]) }))
+    .map((round, index) => ({ index, scores: game.players.map((name) => (filled(round, name) ? round[name] : undefined)) }))
     .filter(({ scores }) => scores.some((score) => score !== undefined));
+}
+
+// Everybody with a score, including players who were removed.
+export function scorers(game) {
+  return [...new Set(game.rounds.flatMap(Object.keys))];
 }
 
 // Players from the highest total to the lowest. Equal totals share a place, so the next place is skipped.
@@ -38,19 +43,20 @@ export function leaders(game) {
   return standings(game).filter((entry) => entry.place === 1).map((entry) => entry.name);
 }
 
-// Text of one player's score in the shown round; the selected player shows what is being typed.
-export function cellText(game, index) {
-  if (index === game.player && game.draft !== null) return game.draft;
-  const round = game.rounds[game.round];
-  const name = game.players[index];
-  return filled(round, name) ? String(round[name]) : '';
+// What the game screen shows for each player: the score in the shown round as text, the total and the marks.
+export function rows(game) {
+  const leading = leaders(game);
+  return game.players.map((name, i) => ({
+    name,
+    text: cellText(game, i),
+    total: total(game, name),
+    leads: leading.includes(name),
+    selected: i === game.player,
+  }));
 }
 
-export function select(game, index) {
-  return { ...game, player: index, draft: null };
-}
-
-export function showRound(game, round, player = 0) {
+// Selects a player in a round, so that typing changes that score.
+export function showRound(game, round, player) {
   return { ...game, round, player, draft: null };
 }
 
@@ -70,15 +76,12 @@ export function next(game) {
   const confirmed = filled(game.rounds[round], players[player]) ? game : write(game, '0');
   const { rounds } = confirmed;
 
-  const after = players.map((_, i) => (player + 1 + i) % players.length);
-  const here = after.find((i) => !filled(rounds[round], players[i]));
-  if (here !== undefined) return select(confirmed, here);
-
+  // A correction in an older round returns to the last one, even when somebody has no score in the older round.
   const last = rounds.length - 1;
-  const open = players.findIndex((name) => !filled(rounds[last], name));
-  if (open !== -1) return select({ ...confirmed, round: last }, open);
-
-  return showRound({ ...confirmed, rounds: [...rounds, {}] }, rounds.length);
+  const start = round === last ? player + 1 : 0;
+  const open = players.map((_, i) => (start + i) % players.length).find((i) => !filled(rounds[last], players[i]));
+  if (open !== undefined) return showRound(confirmed, last, open);
+  return showRound({ ...confirmed, rounds: [...rounds, {}] }, rounds.length, 0);
 }
 
 // Changes who plays. Scores of a removed player stay stored, so adding them back restores them.
@@ -86,11 +89,17 @@ export function setPlayers(game, players) {
   return { ...game, players, player: 0, draft: null };
 }
 
+// Text of one player's score in the shown round; the selected player shows what is being typed.
+function cellText(game, index) {
+  if (index === game.player && game.draft !== null) return game.draft;
+  const round = game.rounds[game.round];
+  const name = game.players[index];
+  return filled(round, name) ? String(round[name]) : '';
+}
+
 // Stores the typed text as the selected player's score; text without a digit clears it.
 function write(game, text) {
-  const round = { ...game.rounds[game.round] };
-  const name = game.players[game.player];
-  if (/\d/.test(text)) round[name] = Number(text) || 0;
-  else delete round[name];
+  const { [game.players[game.player]]: _, ...others } = game.rounds[game.round];
+  const round = /\d/.test(text) ? { ...others, [game.players[game.player]]: Number(text) || 0 } : others;
   return { ...game, draft: text, rounds: game.rounds.with(game.round, round) };
 }

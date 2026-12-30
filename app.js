@@ -1,24 +1,46 @@
 import * as g from './game.js';
+import * as s from './session.js';
 
 const STORE = 'skore';
 const $ = (id) => document.getElementById(id);
 
-// screen: the id of the visible <main>. known: every name ever used, offered again on the players screen.
-// games: finished games, newest first. finished: when the current game was last ended.
-const EMPTY = { game: g.newGame([]), known: [], games: [], finished: null, screen: 'setup' };
-let state = load();
+const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
 
+// The session plus screen, the id of the visible <main>. notSaved: whether the last save failed.
+let state = load() ?? { ...s.EMPTY, screen: 'setup' };
+let notSaved = false;
+
+// Reads the stored state; null when there is none or it cannot be read.
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved?.game) return { ...EMPTY, ...saved };
-  } catch { /* Unreadable data starts a fresh game. */ }
-  return EMPTY;
+    if (!saved) return null;
+    const session = s.restore(saved);
+    const usable = Object.hasOwn(SCREENS, saved.screen) && session.game.players.length > 0;
+    return { ...session, screen: usable ? saved.screen : 'setup' };
+  } catch {
+    return null;
+  }
 }
 
 function update(change) {
   state = { ...state, ...change };
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* Without storage the game lasts until the page closes. */ }
+  try {
+    localStorage.setItem(STORE, JSON.stringify(state));
+    notSaved = false;
+  } catch {
+    notSaved = true;
+  }
+  render();
+}
+
+// Takes over what another tab stored, so this tab never saves an older state over it.
+function sync() {
+  keepAwake();
+  // After a failed save, this tab holds the only copy of the newest scores.
+  const stored = notSaved ? null : load();
+  if (!stored || JSON.stringify(stored) === JSON.stringify(state)) return;
+  state = stored;
   render();
 }
 
@@ -31,11 +53,11 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
-
 function render() {
   for (const main of document.querySelectorAll('main')) main.hidden = main.id !== state.screen;
+  $('not-saved').hidden = !notSaved;
   SCREENS[state.screen]();
+  keepAwake();
 }
 
 function renderSetup() {
@@ -43,7 +65,7 @@ function renderSetup() {
   $('players').replaceChildren(...game.players.map((name) => {
     const remove = el('button', { type: 'button', className: 'remove', textContent: '✕' });
     remove.setAttribute('aria-label', `Odebrat: ${name}`);
-    remove.onclick = () => setPlayers(game.players.filter((p) => p !== name));
+    remove.onclick = () => update(s.removePlayer(state, name));
     return el('li', {}, el('span', { className: 'name', textContent: name }), remove);
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
@@ -55,21 +77,19 @@ function renderSetup() {
 
 function renderGame() {
   const { game } = state;
-  const leading = g.leaders(game);
   $('round').textContent = `${game.round + 1}. kolo`;
   $('rounds').disabled = !g.hasScores(game);
   $('finish').disabled = !g.hasScores(game);
-  $('scores').replaceChildren(...game.players.map((name, i) => {
-    const leads = leading.includes(name);
+  $('scores').replaceChildren(...g.rows(game).map(({ name, text, total, leads, selected }, i) => {
     const row = el('button', { type: 'button', className: leads ? 'row leads' : 'row' },
       el('span', { className: 'name', textContent: leads ? `👑 ${name}` : name }),
-      el('span', { className: 'cell', textContent: minus(g.cellText(game, i)) || '·' }),
-      el('span', { className: 'total', textContent: minus(g.total(game, name)) }));
-    if (i === game.player) row.setAttribute('aria-current', 'true');
-    row.onclick = () => update({ game: g.select(game, i) });
+      el('span', { className: 'cell', textContent: minus(text) || '·' }),
+      el('span', { className: 'total', textContent: minus(total) }));
+    if (selected) row.setAttribute('aria-current', 'true');
+    row.onclick = () => update({ game: g.showRound(game, game.round, i) });
     return el('li', {}, row);
   }));
-  $('scores').children[game.player].scrollIntoView({ block: 'nearest' });
+  $('scores').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
 }
 
 function renderHistory() {
@@ -80,7 +100,7 @@ function renderHistory() {
 function editButton(text, round, player) {
   const edit = el('button', { type: 'button', textContent: text });
   edit.setAttribute('aria-label', `${round + 1}. kolo, ${state.game.players[player]}: ${text}`);
-  edit.onclick = () => play(g.showRound(state.game, round, player));
+  edit.onclick = () => update({ game: g.showRound(state.game, round, player), screen: 'game' });
   return edit;
 }
 
@@ -118,22 +138,24 @@ function renderGames() {
     el('div', { className: 'scroll' }, roundsTable(game, (text) => text)))));
 }
 
-function setPlayers(players) {
-  update({ game: g.setPlayers(state.game, players) });
-}
-
 function addPlayer(name) {
-  if (!name || state.game.players.includes(name)) return;
-  state.known = [...new Set([...state.known, name])];
-  setPlayers([...state.game.players, name]);
-  $('players').lastElementChild.scrollIntoView({ block: 'nearest' });
+  update(s.addPlayer(state, name));
+  $('players').lastElementChild?.scrollIntoView({ block: 'nearest' });
 }
 
-// Keeps the screen on during a game. Browsers drop the lock when the app goes to the background.
-async function keepAwake() {
-  if (state.screen !== 'game' || document.visibilityState !== 'visible') return;
-  try { await navigator.wakeLock?.request('screen'); } catch { /* Low battery refuses the lock. */ }
+// Keeps the screen on only while the game screen is visible. The browser itself drops the lock in the background.
+let lock = null;
+function keepAwake() {
+  if (state.screen === 'game' && document.visibilityState === 'visible') {
+    // A refusal, for example on a low battery, is tried again on the next tap.
+    lock ??= navigator.wakeLock?.request('screen').catch(() => { lock = null; });
+    return;
+  }
+  lock?.then((held) => held?.release());
+  lock = null;
 }
+
+const play = () => update({ ...s.play(state, Date.now()), screen: 'game' });
 
 $('add').onsubmit = (event) => {
   event.preventDefault();
@@ -141,17 +163,10 @@ $('add').onsubmit = (event) => {
   $('name').value = '';
   $('name').focus();
 };
-function play(game) {
-  update({ game, screen: 'game' });
-  keepAwake();
-}
-// Without scores the game starts at round 1, also when all players of an older game were replaced.
-$('start').onclick = () => play(g.hasScores(state.game) ? state.game : g.newGame(state.game.players));
-for (const back of document.querySelectorAll('.back')) back.onclick = () => play(state.game);
+$('start').onclick = play;
+for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
-  const { players, rounds } = state.game;
-  state.games = [{ finished: state.finished, players, rounds }, ...state.games];
-  play(g.newGame(players));
+  update({ ...s.newGame(state, Date.now()), screen: 'game' });
   // Asks the browser not to clear the saved games when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 };
@@ -159,14 +174,15 @@ $('past').onclick = () => update({ screen: 'games' });
 $('games-back').onclick = () => update({ screen: 'setup' });
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
-$('finish').onclick = () => update({ screen: 'results', finished: Date.now() });
+$('finish').onclick = () => update({ ...s.finish(state, Date.now()), screen: 'results' });
 $('keypad').onclick = (event) => {
   const key = event.target.closest('button')?.dataset.key;
   if (!key) return;
   update({ game: key === 'next' ? g.next(state.game) : g.press(state.game, key) });
 };
-document.addEventListener('visibilitychange', keepAwake);
+// The storage event covers a tab that is open, visibilitychange one that slept through the event.
+window.addEventListener('storage', sync);
+document.addEventListener('visibilitychange', sync);
 
 render();
-keepAwake();
 try { await navigator.serviceWorker?.register('sw.js'); } catch { /* An embedded page may refuse it; the app then needs a connection to open. */ }

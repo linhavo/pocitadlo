@@ -14,6 +14,9 @@
 [hidden] { display: none !important; }
 
 body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -25,11 +28,15 @@ main {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100dvh;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
   max-width: 520px;
   margin: 0 auto;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
 }
+
+#not-saved { margin: 0; padding: max(12px, env(safe-area-inset-top)) 16px 12px; background: #8f1d1d; color: #ffffff; font-size: 16px; text-align: center; }
 
 h1 { margin: 0; font-size: 24px; }
 ul, ol { margin: 0; padding: 0; list-style: none; }

@@ -13,14 +13,14 @@ test('adds rounds with negative and skipped scores, and opens a new round when a
 });
 
 test('entering out of order moves to a player without a score', () => {
-  const game = g.next(type(g.select(g.newGame(['A', 'B', 'C']), 1), ['7']));
+  const game = g.next(type(g.showRound(g.newGame(['A', 'B', 'C']), 0, 1), ['7']));
   assert.equal(game.player, 2);
   assert.equal(enter(game, ['1']).player, 0);
 });
 
 test('correcting an old round replaces the score and returns to the open round', () => {
   const played = enter(g.newGame(['A', 'B']), ['1'], ['2'], ['3']);
-  const game = g.next(type(g.showRound(played, 0), ['9']));
+  const game = g.next(type(g.showRound(played, 0, 0), ['9']));
   assert.equal(g.total(game, 'A'), 12);
   assert.deepEqual([game.round, game.player], [1, 1]);
 });
@@ -28,4 +28,10 @@ test('correcting an old round replaces the score and returns to the open round',
 test('ranks by total, and equal totals share a place', () => {
   const game = enter(g.newGame(['A', 'B', 'C', 'D']), ['5'], ['9'], ['sign', '2'], ['9']);
   assert.deepEqual(g.standings(game).map(({ name, place }) => name + place), ['B1', 'D1', 'A3', 'C4']);
+});
+
+test('correcting an old round skips the blank of a player who joined later', () => {
+  const joined = g.setPlayers(enter(g.newGame(['A', 'B']), ['1'], ['2']), ['A', 'B', 'C']);
+  const game = g.next(type(g.showRound(joined, 0, 0), ['9']));
+  assert.deepEqual([game.round, game.player], [1, 0]);
 });

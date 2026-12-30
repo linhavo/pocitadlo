@@ -21,15 +21,16 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 ## Design
 
 - Static files with no build step, dependencies or server state. Scores and finished games stay in the browser's `localStorage`, so they do not move to another phone, and clearing the site data deletes them.
-- `game.js` holds the rules and has no DOM access. `app.js` draws the state and saves it to `localStorage` after every tap.
-- `sw.js` serves the app from a cache. A new version shows on the second start after a deploy. When you add a file, add it to `FILES` there.
+- `game.js` holds the rules of one game. `session.js` holds what happens around it: players, finished games and starting over. Neither touches the DOM or storage, so the tests cover them.
+- `app.js` draws the state, saves it to `localStorage` after every tap and takes over changes from another open tab.
+- `sw.js` serves the app from a cache. A new version shows on the second start after a deploy. When you add a file, add it to `FILES` there; a test checks it.
 - Paths are relative, because GitHub Pages serves the app under `/pocitadlo/`.
 
 ## Run locally
 
 ```bash
 python3 -m http.server 8100   # http://localhost:8100
-node --test test/game.test.mjs
+node --test
 ```
 
 ## Deploy
