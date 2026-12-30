@@ -176,11 +176,15 @@ $('games-back').onclick = () => update({ screen: 'setup' });
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
 $('finish').onclick = () => update({ ...s.finish(state, Date.now()), screen: 'results' });
-$('keypad').onclick = (event) => {
+function pressKey(event) {
   const key = event.target.closest('button')?.dataset.key;
   if (!key) return;
   update({ game: key === 'next' ? g.next(state.game) : g.press(state.game, key) });
-};
+}
+// Keys react when a finger lands, because a click waits for it to lift and gets lost when two quick taps overlap.
+$('keypad').onpointerdown = (event) => { if (event.button === 0) pressKey(event); };
+// A click without a pointer (detail 0) comes from a keyboard.
+$('keypad').onclick = (event) => { if (event.detail === 0) pressKey(event); };
 // The storage event covers a tab that is open, visibilitychange one that slept through the event.
 window.addEventListener('storage', sync);
 document.addEventListener('visibilitychange', sync);

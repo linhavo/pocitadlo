@@ -95,6 +95,8 @@ footer button { min-height: 60px; font-size: 20px; }
 .row[aria-current] .cell { border-color: var(--accent); background: var(--surface); color: var(--text); font-weight: 700; }
 
 #keypad { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 60px; gap: 8px; }
+/* No zoom gesture, so two fingers on the keys count as two taps. */
+#keypad, #keypad button { touch-action: none; }
 #keypad button { height: 100%; padding: 0; font-size: 26px; }
 #keypad .primary { grid-row: span 2; font-size: 20px; }
 #keypad .zero { grid-column: 1 / 4; }
