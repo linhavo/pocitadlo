@@ -10,7 +10,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 2. Type the score of the highlighted player and tap **Další**. For a negative score, tap **±**. For zero, tap only **Další**.
 3. When every player has a score, the next round starts by itself.
 4. When the game is over, tap **Konec** to see the results.
-5. Tap **Nová hra** to clear the scores and play again with the same players. **Zpět do hry** returns to the game and keeps the scores.
+5. Tap **Nová hra** to clear the scores and play again with the same players. The finished game stays in **Hráči → Odehrané hry**. **Zpět do hry** returns to the game and keeps the scores.
 
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.
@@ -20,7 +20,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 
 ## Design
 
-- Static files with no build step, dependencies or server state. Scores stay on the phone.
+- Static files with no build step, dependencies or server state. Scores and finished games stay in the browser's `localStorage`, so they do not move to another phone, and clearing the site data deletes them.
 - `game.js` holds the rules and has no DOM access. `app.js` draws the state and saves it to `localStorage` after every tap.
 - `sw.js` serves the app from a cache. A new version shows on the second start after a deploy. When you add a file, add it to `FILES` there.
 - Paths are relative, because GitHub Pages serves the app under `/pocitadlo/`.

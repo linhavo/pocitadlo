@@ -4,14 +4,16 @@ const STORE = 'skore';
 const $ = (id) => document.getElementById(id);
 
 // screen: the id of the visible <main>. known: every name ever used, offered again on the players screen.
+// games: finished games, newest first. finished: when the current game was last ended.
+const EMPTY = { game: g.newGame([]), known: [], games: [], finished: null, screen: 'setup' };
 let state = load();
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved?.game) return saved;
+    if (saved?.game) return { ...EMPTY, ...saved };
   } catch { /* Unreadable data starts a fresh game. */ }
-  return { game: g.newGame([]), known: [], screen: 'setup' };
+  return EMPTY;
 }
 
 function update(change) {
@@ -29,7 +31,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults };
+const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
 
 function render() {
   for (const main of document.querySelectorAll('main')) main.hidden = main.id !== state.screen;
@@ -46,6 +48,7 @@ function renderSetup() {
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
     el('button', { type: 'button', textContent: `+ ${name}`, onclick: () => addPlayer(name) })));
+  $('past').hidden = state.games.length === 0;
   $('start').disabled = game.players.length === 0;
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
 }
@@ -70,20 +73,22 @@ function renderGame() {
 }
 
 function renderHistory() {
-  $('history-table').replaceChildren(roundsTable());
+  $('history-table').replaceChildren(roundsTable(state.game, editButton));
 }
 
-// One row per round and one column per player. A tap on a score opens it in the game for correction.
-function roundsTable() {
-  const { game } = state;
+// Opens a score of the current game for correction.
+function editButton(text, round, player) {
+  const edit = el('button', { type: 'button', textContent: text });
+  edit.setAttribute('aria-label', `${round + 1}. kolo, ${state.game.players[player]}: ${text}`);
+  edit.onclick = () => play(g.showRound(state.game, round, player));
+  return edit;
+}
+
+// One row per round and one column per player. drawScore turns a score's text into the cell content.
+function roundsTable(game, drawScore) {
   const heading = (scope, text) => el('th', { scope, textContent: text });
   const rows = g.history(game).map(({ index, scores }) => el('tr', {}, heading('row', `${index + 1}.`),
-    ...scores.map((score, player) => {
-      const edit = el('button', { type: 'button', textContent: minus(score ?? '·') });
-      edit.setAttribute('aria-label', `${index + 1}. kolo, ${game.players[player]}: ${score ?? 'bez skóre'}`);
-      edit.onclick = () => play(g.showRound(game, index, player));
-      return el('td', {}, edit);
-    })));
+    ...scores.map((score, player) => el('td', {}, drawScore(minus(score ?? '·'), index, player)))));
   return el('table', {},
     el('thead', {}, el('tr', {}, heading('col', 'Kolo'), ...game.players.map((name) => heading('col', name)))),
     el('tbody', {}, ...rows),
@@ -92,12 +97,25 @@ function roundsTable() {
 }
 
 function renderResults() {
-  $('results-table').replaceChildren(roundsTable());
-  $('standings').replaceChildren(...g.standings(state.game).map(({ name, total, place }) =>
+  $('results-table').replaceChildren(roundsTable(state.game, editButton));
+  $('standings').replaceChildren(...standingRows(state.game));
+}
+
+function standingRows(game) {
+  return g.standings(game).map(({ name, total, place }) =>
     el('li', { className: place === 1 ? 'row leads' : 'row' },
       el('span', { className: 'place', textContent: place === 1 ? '👑' : `${place}.` }),
       el('span', { className: 'name', textContent: name }),
-      el('span', { className: 'total', textContent: minus(total) }))));
+      el('span', { className: 'total', textContent: minus(total) })));
+}
+
+function renderGames() {
+  $('games-list').replaceChildren(...state.games.map((game) => el('details', {},
+    el('summary', {},
+      el('span', { className: 'name', textContent: `👑 ${g.leaders(game).join(', ')}` }),
+      el('time', { textContent: new Date(game.finished).toLocaleDateString('cs') })),
+    el('ol', {}, ...standingRows(game)),
+    el('div', { className: 'scroll' }, roundsTable(game, (text) => text)))));
 }
 
 function setPlayers(players) {
@@ -130,10 +148,18 @@ function play(game) {
 // Without scores the game starts at round 1, also when all players of an older game were replaced.
 $('start').onclick = () => play(g.hasScores(state.game) ? state.game : g.newGame(state.game.players));
 for (const back of document.querySelectorAll('.back')) back.onclick = () => play(state.game);
-$('again').onclick = () => play(g.newGame(state.game.players));
+$('again').onclick = () => {
+  const { players, rounds } = state.game;
+  state.games = [{ finished: state.finished, players, rounds }, ...state.games];
+  play(g.newGame(players));
+  // Asks the browser not to clear the saved games when it runs low on space.
+  navigator.storage?.persist?.().catch(() => {});
+};
+$('past').onclick = () => update({ screen: 'games' });
+$('games-back').onclick = () => update({ screen: 'setup' });
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
-$('finish').onclick = () => update({ screen: 'results' });
+$('finish').onclick = () => update({ screen: 'results', finished: Date.now() });
 $('keypad').onclick = (event) => {
   const key = event.target.closest('button')?.dataset.key;
   if (!key) return;

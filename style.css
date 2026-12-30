@@ -106,5 +106,14 @@ thead :first-child, tfoot :first-child { z-index: 1; }
 
 /* Results */
 #results-table { margin-top: 24px; }
-#standings .row { min-height: 64px; border-bottom: 1px solid var(--border); }
-#standings .leads .name { font-size: 24px; font-weight: 700; }
+ol .row { min-height: 64px; border-bottom: 1px solid var(--border); }
+ol .leads .name { font-size: 24px; font-weight: 700; }
+
+/* Finished games */
+details { border-bottom: 1px solid var(--border); }
+details[open] { padding-bottom: 16px; }
+summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px; font-size: 20px; cursor: pointer; }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+summary time { color: var(--muted); font-size: 16px; }
+details[open] summary { font-weight: 700; }
+details td { padding: 12px 8px; }
