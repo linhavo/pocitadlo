@@ -1,6 +1,6 @@
 {
-  "name": "Skóre",
-  "short_name": "Skóre",
+  "name": "Počítadlo",
+  "short_name": "Počítadlo",
   "description": "Počítadlo bodů po kolech",
   "lang": "cs",
   "start_url": "./",

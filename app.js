@@ -1,6 +1,7 @@
 import * as g from './game.js';
 import * as s from './session.js';
 
+// The key keeps the app's first name, because renaming it would lose saved games.
 const STORE = 'skore';
 const $ = (id) => document.getElementById(id);
 
