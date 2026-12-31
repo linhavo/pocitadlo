@@ -7,9 +7,10 @@ const withPlayers = (...names) => names.reduce(s.addPlayer, s.EMPTY);
 const score = (session, key) => ({ ...session, game: g.next(g.press(session.game, key)) });
 
 test('a new game saves the finished one with its end time and keeps the players', () => {
-  const session = s.newGame(s.finish(score(withPlayers('A', 'B'), '5'), 100), 200);
-  assert.deepEqual(session.games, [{ finished: 100, players: ['A', 'B'], rounds: [{ A: 5 }] }]);
-  assert.deepEqual(session.game, g.newGame(['A', 'B']));
+  const played = score(withPlayers('A', 'B'), '5');
+  const session = s.newGame(s.finish({ ...played, game: g.setColor(played.game, 'A', 'red') }, 100), 200);
+  assert.deepEqual(session.games, [{ finished: 100, players: ['A', 'B'], rounds: [{ A: 5 }], colors: { A: 'red' } }]);
+  assert.deepEqual(session.game, g.newGame(['A', 'B'], null, null, { A: 'red' }));
 });
 
 test('replacing all players saves the scores of the old ones', () => {

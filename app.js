@@ -5,6 +5,18 @@ import * as s from './session.js';
 const STORE = 'skore';
 const $ = (id) => document.getElementById(id);
 
+// The colors a player can have. The keys are stored with the games.
+const COLORS = {
+  red: ['červená', '#d93636'],
+  blue: ['modrá', '#2f6fde'],
+  green: ['zelená', '#2f9e4f'],
+  yellow: ['žlutá', '#f2c21a'],
+  orange: ['oranžová', '#f07f1b'],
+  purple: ['fialová', '#8e4fc9'],
+  black: ['černá', '#1c1c1c'],
+  white: ['bílá', '#ffffff'],
+};
+
 const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
 
 // The session plus screen, the id of the visible <main>. notSaved: whether the last save failed.
@@ -143,7 +155,7 @@ function renderSetup() {
     field.onkeydown = (event) => { if (event.key === 'Enter') field.blur(); };
     const up = iconButton('↑', `Posunout výš: ${name}`, () => setUp(s.movePlayerUp(state, name)));
     const remove = iconButton('✕', `Odebrat: ${name}`, () => setUp(s.removePlayer(state, name)));
-    return el('li', {}, field, ...(i > 0 ? [up] : []), remove);
+    return el('li', {}, colorPicker(name), field, ...(i > 0 ? [up] : []), remove);
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
     el('button', { type: 'button', textContent: `+ ${name}`, onclick: () => addPlayer(name) })));
@@ -157,6 +169,26 @@ function renderSetup() {
 
 // Words that only a screen reader gets.
 const spoken = (textContent) => el('span', { className: 'spoken', textContent });
+
+function colorPicker(name) {
+  const color = g.colorOf(state.game, name) ?? '';
+  const options = Object.entries(COLORS).map(([key, [label]]) => el('option', { value: key, textContent: label }));
+  const picker = el('select', { className: color ? 'color' : 'color none' }, el('option', { value: '', textContent: 'bez barvy' }), ...options);
+  picker.value = color;
+  picker.style.setProperty('--color', COLORS[color]?.[1] ?? 'var(--bg)');
+  picker.setAttribute('aria-label', `Barva: ${name}`);
+  picker.onchange = () => setUp({ game: g.setColor(state.game, name, picker.value) });
+  return picker;
+}
+
+// The color of a player as a dot; nothing when they have none.
+function colorDot(game, name) {
+  const color = COLORS[g.colorOf(game, name)];
+  if (!color) return [];
+  const dot = el('span', { className: 'dot', role: 'img', ariaLabel: color[0] });
+  dot.style.setProperty('--color', color[1]);
+  return [dot];
+}
 
 function iconButton(textContent, label, onclick) {
   const button = el('button', { type: 'button', textContent, onclick });
@@ -188,6 +220,7 @@ function renderGame() {
   const focused = [...$('scores').children].findIndex((item) => item.contains(document.activeElement));
   $('scores').replaceChildren(...g.rows(game).map(({ name, text, total, leads, selected }, i) => {
     const row = el('button', { type: 'button', className: leads ? 'row leads' : 'row' },
+      ...colorDot(game, name),
       el('span', { className: 'name', textContent: leads ? `👑 ${name}` : name }),
       spoken('toto kolo'),
       el('span', { className: 'cell', textContent: minus(text) || '·' }),
@@ -235,6 +268,7 @@ function standingRows(game) {
   return g.standings(game).map(({ name, total, place }) =>
     el('li', { className: place === 1 ? 'row leads' : 'row' },
       el('span', { className: 'place', textContent: place === 1 ? '👑' : `${place}.` }),
+      ...colorDot(game, name),
       el('span', { className: 'name', textContent: name }),
       el('span', { className: 'total', textContent: minus(total) })));
 }

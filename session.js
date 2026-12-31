@@ -71,16 +71,16 @@ export function finish(session, now) {
   return { ...session, finished: now };
 }
 
-// Saves the finished game and starts another with the same players and the same end.
+// Saves the finished game and starts another with the same players, their colors and the same end.
 export function newGame(session, now) {
   return startOver(session, session.finished ?? now);
 }
 
 function startOver(session, finished) {
   const { game, games } = session;
-  const next = { ...session, game: g.newGame(game.players, game.limit, game.target), finished: null };
+  const next = { ...session, game: g.newGame(game.players, game.limit, game.target, game.colors), finished: null };
   // When all players were replaced, the old game is saved under the names that scored in it.
   const players = g.hasScores(game) ? game.players : g.scorers(game);
   if (players.length === 0) return next;
-  return { ...next, games: [{ finished, players, rounds: game.rounds }, ...games] };
+  return { ...next, games: [{ finished, players, rounds: game.rounds, colors: game.colors ?? {} }, ...games] };
 }

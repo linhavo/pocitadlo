@@ -4,8 +4,9 @@
 const MAX_DIGITS = 4;
 
 // limit: the number of rounds, target: the total that ends the game. Null means no such end.
-export function newGame(players, limit = null, target = null) {
-  return { players, limit, target, rounds: [{}], round: 0, player: 0, draft: null };
+// colors maps a player's name to the color they play with in this game; a missing name means no color.
+export function newGame(players, limit = null, target = null, colors = {}) {
+  return { players, limit, target, colors, rounds: [{}], round: 0, player: 0, draft: null };
 }
 
 const filled = (round, name) => Object.hasOwn(round, name);
@@ -133,11 +134,22 @@ export function setPlayers(game, players) {
   return showCurrent({ ...game, players });
 }
 
-// Renames a player together with their scores.
+// Undefined when the player has no color. Games saved by older versions have no colors at all.
+export function colorOf({ colors = {} }, name) {
+  return Object.hasOwn(colors, name) ? colors[name] : undefined;
+}
+
+// Sets the color of a player; an empty color removes it.
+export function setColor(game, name, color) {
+  const { [name]: _, ...others } = game.colors ?? {};
+  return { ...game, colors: color ? { ...others, [name]: color } : others };
+}
+
+// Renames a player together with their scores and color.
 export function renamePlayer(game, from, to) {
   const rename = (name) => (name === from ? to : name);
-  const rounds = game.rounds.map((round) => Object.fromEntries(Object.entries(round).map(([name, score]) => [rename(name), score])));
-  return { ...game, players: game.players.map(rename), rounds };
+  const renameKeys = (byName) => Object.fromEntries(Object.entries(byName).map(([name, value]) => [rename(name), value]));
+  return { ...game, players: game.players.map(rename), rounds: game.rounds.map(renameKeys), colors: renameKeys(game.colors ?? {}) };
 }
 
 // Text of one player's score in the shown round; the selected player shows what is being typed.
