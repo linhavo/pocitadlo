@@ -82,7 +82,7 @@ function render() {
   for (const past of document.querySelectorAll('.past')) past.hidden = state.games.length === 0;
   SCREENS[state.screen]();
   keepAwake();
-  if (shown !== state.screen) shownAt = performance.now();
+  if (shown !== null && shown !== state.screen) shownAt = performance.now();
   shown = state.screen;
   syncHistory();
 }
@@ -178,7 +178,10 @@ function renderGame() {
   document.querySelector('#game header').className = correcting ? 'correcting' : '';
   for (const id of ['rounds', 'menu', 'finish']) $(id).hidden = correcting;
   $('cancel').hidden = !correcting;
-  document.querySelector('[data-key=next]').textContent = correcting ? 'Uložit' : 'Další';
+  // Rewrites the label only when it differs, because a change under the finger can make a phone drop the tap.
+  const label = correcting ? 'Uložit' : 'Další';
+  const next = document.querySelector('[data-key=next]');
+  if (next.textContent !== label) next.textContent = label;
   $('rounds').disabled = !g.hasScores(game);
   $('finish').disabled = !g.hasScores(game);
   $('undo').disabled = undoable.length === 0;
@@ -316,12 +319,26 @@ function pressKey(key) {
 }
 const keyOf = (event) => event.target.closest('button')?.dataset.key;
 // Keys react when a finger lands, because a click waits for it to lift and gets lost when two quick taps overlap.
-$('keypad').onpointerdown = (event) => { if (event.button === 0) pressKey(keyOf(event)); };
+let endsOnLift = false;
+$('keypad').onpointerdown = (event) => {
+  if (event.button !== 0) return;
+  const key = keyOf(event);
+  pressKey(key);
+  endsOnLift = key === 'next' && g.isOver(state.game);
+};
+// The results wait for the finger to lift, or it would tap the button that appears under it.
+// A click is not enough, because a phone sends none when the finger slides.
+function onLift() {
+  if (endsOnLift) finish();
+  endsOnLift = false;
+}
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, onLift);
 $('keypad').onclick = (event) => {
   // A click without a pointer (detail 0) comes from a keyboard.
-  if (event.detail === 0) pressKey(keyOf(event));
-  // The results wait for the finger to lift, or it would tap the button that appears under it.
-  if (event.target.dataset.key === 'next' && g.isOver(state.game)) finish();
+  if (event.detail !== 0) return;
+  const key = keyOf(event);
+  pressKey(key);
+  if (key === 'next' && g.isOver(state.game)) finish();
 };
 // The keys of a physical keyboard. Enter on a focused button presses that button instead.
 const KEYBOARD = { Backspace: 'back', '-': 'sign', Enter: 'next' };
