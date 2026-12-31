@@ -9,15 +9,16 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 1. Add the players in seating order and tap **Hrát**.
 2. Type the score of the highlighted player and tap **Další**. For a negative score, tap **±**. For zero, tap only **Další**.
 3. When every player has a score, the next round starts by itself.
-4. When the game is over, tap **Konec** to see the results. A tournament opens them by itself after its last round.
+4. When the game is over, tap **Konec** to see the results. They open by themselves when the game reaches the end you set.
 5. Tap **Nová hra** to clear the scores and play again with the same players. The finished game stays in **Odehrané hry**, which opens from the results and from **Hráči**. **Zpět do hry** returns to the game and keeps the scores.
 
-- For a tournament, set **Turnaj: počet kol** on the players screen. You can change it during a game, for example to add rounds. Empty means no limit.
+- To end the game by itself, set **Po kolech** (number of rounds) or **Do bodů** (total to reach) on the players screen. The game ends when the round is complete. You can change both during a game, for example to add rounds. Empty means no such end.
+- To take back the last step, tap **↶**. It also takes back **Nová hra**. Reloading the app or changing the players forgets the steps.
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.
-- To correct a score, tap it in that table, type the new score and tap **Další**.
-- To add or remove a player during a game, tap **Hráči**. A removed player who comes back gets their scores back.
-- The crown marks the highest total. The app has no mode for games where the lowest total wins.
+- To correct a score, tap it in that table, type the new score and tap **Uložit**. To keep the old score of an earlier round, tap **Zrušit**.
+- To add or remove a player during a game, tap **Hráči**. A removed player who comes back gets their scores back. To rename a player, tap the name. To change the seating order, tap **↑**.
+- The crown marks the highest total after the last complete round. The app has no mode for games where the lowest total wins.
 
 ## Design
 

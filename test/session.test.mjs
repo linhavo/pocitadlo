@@ -24,3 +24,10 @@ test('a damaged current game does not take the finished games with it', () => {
   const session = s.restore({ game: { players: null }, games: [finished, null], known: 'x' });
   assert.deepEqual(session, { ...s.EMPTY, games: [finished] });
 });
+
+test('renaming a player keeps the scores and refuses the name of a removed player', () => {
+  const session = s.renamePlayer(score(withPlayers('Ana', 'B'), '5'), 'Ana', 'Anna');
+  assert.deepEqual([session.game.players, session.game.rounds, session.known], [['Anna', 'B'], [{ Anna: 5 }], ['B', 'Anna']]);
+  const removed = s.removePlayer(session, 'Anna');
+  assert.equal(s.renamePlayer(removed, 'B', 'anna'), removed);
+});

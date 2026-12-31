@@ -53,31 +53,42 @@ button, input {
 button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 button:active { background: var(--selected); }
 button:disabled { opacity: 0.35; }
+input { border-color: var(--muted); }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .primary, .primary:active { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 700; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Players */
 #players { overflow-y: auto; }
-#players li { display: flex; align-items: center; min-height: 52px; padding-left: 4px; border-bottom: 1px solid var(--border); font-size: 20px; }
-.remove { border: 0; background: none; color: var(--muted); }
+#players li { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid var(--border); }
+#players input { flex: 1; min-width: 0; padding: 0 4px; border: 0; background: none; font-size: 20px; }
+#players button { border: 0; background: none; color: var(--muted); }
 #add { display: flex; gap: 8px; }
 #name { flex: 1; min-width: 0; }
 #known { display: flex; flex-wrap: wrap; gap: 8px; }
 #known button { border-style: dashed; background: none; }
-#tournament { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-left: 4px; }
-#limit { width: 72px; text-align: center; }
+#name-taken { margin: 0; }
+#name-taken:empty { display: none; }
+#ending { display: flex; justify-content: space-between; gap: 8px; margin: auto 0 0; padding: 0 4px; border: 0; }
+#ending legend { padding: 0 0 4px; color: var(--muted); font-size: 16px; }
+#ending input { width: 64px; padding: 0 4px; text-align: center; }
 footer { display: grid; gap: 8px; margin-top: auto; }
-#tournament + footer { margin-top: 0; }
+#ending + footer { margin-top: 0; }
 footer button { min-height: 60px; font-size: 20px; }
 
 /* Game */
 #game header { display: flex; align-items: center; gap: 4px; }
 #round { margin-right: auto; font-size: 20px; }
+#game header.correcting { margin: -4px; padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--accent); color: var(--accent-text); }
+#game header.correcting button { color: var(--text); }
 #game header button { padding: 0 12px; font-size: 16px; }
 
-#scores { flex: 1; min-height: 0; overflow-y: auto; }
+#scores { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+/* Rows get a little lower before the list has to scroll. */
+#scores li { flex: 0 1 56px; min-height: 46px; }
+#scores .row { height: 100%; min-height: 0; }
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -89,6 +100,7 @@ footer button { min-height: 60px; font-size: 20px; }
   font-variant-numeric: tabular-nums;
 }
 .row .name { font-size: 20px; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .place { min-width: 1.6em; color: var(--muted); }
 .cell { min-width: 3.4em; padding: 4px 8px; border: 2px solid transparent; border-radius: 8px; color: var(--muted); text-align: right; }
 .total { min-width: 2.6em; font-size: 30px; font-weight: 700; text-align: right; }
@@ -102,7 +114,14 @@ footer button { min-height: 60px; font-size: 20px; }
 #keypad, #keypad button { touch-action: none; }
 #keypad button { height: 100%; padding: 0; font-size: 26px; }
 #keypad .primary { grid-row: span 2; font-size: 20px; }
-#keypad .zero { grid-column: 1 / 4; }
+#keypad .zero { grid-column: 2 / 4; }
+
+/* A phone on its side: players on the left, keys on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #game { display: grid; grid-template: auto minmax(0, 1fr) / 1fr 1fr; max-width: 900px; }
+  #game header { grid-column: 1 / 3; }
+  #keypad { grid-auto-rows: 1fr; }
+}
 
 /* History */
 .scroll { min-height: 0; overflow: auto; }
@@ -118,14 +137,18 @@ thead :first-child, tfoot :first-child { z-index: 1; }
 
 /* Results */
 #results-table { margin-top: 24px; }
+/* Totals pinned here would show without the names above them. */
+#results-table tfoot > tr > * { bottom: auto; }
 ol .row { min-height: 64px; border-bottom: 1px solid var(--border); }
 ol .leads .name { font-size: 24px; font-weight: 700; }
 
 /* Finished games */
 details { border-bottom: 1px solid var(--border); }
 details[open] { padding-bottom: 16px; }
-summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 12px; font-size: 20px; cursor: pointer; }
+summary { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 4px 12px; font-size: 20px; cursor: pointer; }
 summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 summary time { color: var(--muted); font-size: 16px; }
-details[open] summary { font-weight: 700; }
+summary small { display: block; overflow: hidden; color: var(--muted); font-size: 16px; text-overflow: ellipsis; }
+details[open] summary .name { font-weight: 700; }
+details[open] summary small { display: none; }
 details td { padding: 12px 8px; }

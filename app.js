@@ -10,6 +10,8 @@ const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, 
 // The session plus screen, the id of the visible <main>. notSaved: whether the last save failed.
 let state = load() ?? { ...s.EMPTY, screen: 'setup' };
 let notSaved = false;
+// The states before the latest steps in the game. A reload forgets them.
+let undoable = [];
 
 // Reads the stored state; null when there is none or it cannot be read.
 function load() {
@@ -35,6 +37,25 @@ function update(change) {
   render();
 }
 
+// Does a step in the game that Undo can take back.
+function step(change) {
+  const before = state;
+  update(change);
+  if (JSON.stringify(state) === JSON.stringify(before)) return;
+  undoable.push(before);
+  $('undo').disabled = false;
+}
+
+function undo() {
+  if (undoable.length > 0) update(undoable.pop());
+}
+
+// Changes who plays or when the game ends. Older steps would bring the previous players back, so they are forgotten.
+function setUp(change) {
+  undoable = [];
+  update(change);
+}
+
 // Takes over what another tab stored, so this tab never saves an older state over it.
 function sync() {
   keepAwake();
@@ -42,6 +63,7 @@ function sync() {
   const stored = notSaved ? null : load();
   if (!stored || JSON.stringify(stored) === JSON.stringify(state)) return;
   state = stored;
+  undoable = [];
   render();
 }
 
@@ -60,43 +82,120 @@ function render() {
   for (const past of document.querySelectorAll('.past')) past.hidden = state.games.length === 0;
   SCREENS[state.screen]();
   keepAwake();
+  if (shown !== state.screen) shownAt = performance.now();
+  shown = state.screen;
+  syncHistory();
+}
+
+// The second tap of a double tap would press a button of the screen that has just appeared.
+const DOUBLE_TAP_MS = 400;
+let shown = null;
+let shownAt = -Infinity;
+function ignoreDoubleTap(event) {
+  // A click without a pointer (detail 0) comes from a keyboard.
+  const byPointer = event.type === 'pointerdown' || event.detail > 0;
+  if (!byPointer || performance.now() - shownAt > DOUBLE_TAP_MS) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+// How many times Back can be pressed before it leaves the app.
+function depth({ screen, game, gamesFrom }) {
+  if (screen === 'games') return gamesFrom === 'results' ? 3 : 1;
+  if (screen === 'game') return g.isCorrecting(game) ? 2 : 1;
+  return screen === 'setup' ? 0 : 2;
+}
+
+// Keeps as many entries in the browser history as the screen is deep, so that the Back button of the phone works.
+let leaving = false;
+function syncHistory() {
+  // The browser goes back with a delay and popstate then calls this again.
+  if (leaving) return;
+  const entries = history.state?.depth ?? 0;
+  const wanted = depth(state);
+  for (let i = entries + 1; i <= wanted; i += 1) history.pushState({ depth: i }, '');
+  if (entries <= wanted) return;
+  leaving = true;
+  history.go(wanted - entries);
+}
+
+function goBack() {
+  const { screen, game, gamesFrom } = state;
+  if (screen === 'games') return update({ screen: gamesFrom ?? 'setup' });
+  if (screen !== 'game') return play();
+  if (g.isCorrecting(game)) return cancel();
+  return update({ screen: 'setup' });
+}
+
+function onPopState() {
+  const own = leaving;
+  leaving = false;
+  if (!own && depth(state) > (history.state?.depth ?? 0)) goBack();
+  else syncHistory();
 }
 
 function renderSetup() {
   const { game, known } = state;
-  $('players').replaceChildren(...game.players.map((name) => {
-    const remove = el('button', { type: 'button', className: 'remove', textContent: '✕' });
-    remove.setAttribute('aria-label', `Odebrat: ${name}`);
-    remove.onclick = () => update(s.removePlayer(state, name));
-    return el('li', {}, el('span', { className: 'name', textContent: name }), remove);
+  $('players').replaceChildren(...game.players.map((name, i) => {
+    const field = el('input', { value: name, maxLength: 20, autocomplete: 'off', autocapitalize: 'words', enterKeyHint: 'done' });
+    field.setAttribute('aria-label', `Přejmenovat: ${name}`);
+    field.onchange = () => rename(name, field.value.trim());
+    field.onkeydown = (event) => { if (event.key === 'Enter') field.blur(); };
+    const up = iconButton('↑', `Posunout výš: ${name}`, () => setUp(s.movePlayerUp(state, name)));
+    const remove = iconButton('✕', `Odebrat: ${name}`, () => setUp(s.removePlayer(state, name)));
+    return el('li', {}, field, ...(i > 0 ? [up] : []), remove);
   }));
   $('known').replaceChildren(...known.filter((name) => !game.players.includes(name)).map((name) =>
     el('button', { type: 'button', textContent: `+ ${name}`, onclick: () => addPlayer(name) })));
-  // Rewrites the field only when it differs, so that typing is not disturbed.
-  if (Number($('limit').value) !== (game.limit ?? 0)) $('limit').value = game.limit ?? '';
-  $('start').disabled = game.players.length === 0;
+  // Rewrites a field only when it differs, so that typing is not disturbed.
+  for (const end of ['limit', 'target']) {
+    if (Number($(end).value) !== (game[end] ?? 0)) $(end).value = game[end] ?? '';
+  }
+  $('start').disabled = game.players.length === 0 && $('name').value.trim() === '';
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
 }
 
-function roundTitle({ round, limit }) {
+// Words that only a screen reader gets.
+const spoken = (textContent) => el('span', { className: 'spoken', textContent });
+
+function iconButton(textContent, label, onclick) {
+  const button = el('button', { type: 'button', textContent, onclick });
+  button.setAttribute('aria-label', label);
+  return button;
+}
+
+function roundTitle(game) {
+  const { round, limit } = game;
   const number = round + 1;
+  if (g.isCorrecting(game)) return `Oprava: ${number}. kolo`;
   return number <= limit ? `Kolo ${number}/${limit}` : `${number}. kolo`;
 }
 
 function renderGame() {
   const { game } = state;
   $('round').textContent = roundTitle(game);
+  const correcting = g.isCorrecting(game);
+  document.querySelector('#game header').className = correcting ? 'correcting' : '';
+  for (const id of ['rounds', 'menu', 'finish']) $(id).hidden = correcting;
+  $('cancel').hidden = !correcting;
+  document.querySelector('[data-key=next]').textContent = correcting ? 'Uložit' : 'Další';
   $('rounds').disabled = !g.hasScores(game);
   $('finish').disabled = !g.hasScores(game);
+  $('undo').disabled = undoable.length === 0;
+  const focused = [...$('scores').children].findIndex((item) => item.contains(document.activeElement));
   $('scores').replaceChildren(...g.rows(game).map(({ name, text, total, leads, selected }, i) => {
     const row = el('button', { type: 'button', className: leads ? 'row leads' : 'row' },
       el('span', { className: 'name', textContent: leads ? `👑 ${name}` : name }),
+      spoken('toto kolo'),
       el('span', { className: 'cell', textContent: minus(text) || '·' }),
+      spoken('celkem'),
       el('span', { className: 'total', textContent: minus(total) }));
     if (selected) row.setAttribute('aria-current', 'true');
-    row.onclick = () => update({ game: g.showRound(game, game.round, i) });
+    row.onclick = () => step({ game: g.showRound(game, game.round, i) });
     return el('li', {}, row);
   }));
+  // The rows are new elements, so a keyboard user would lose their place.
+  $('scores').children[focused]?.firstChild.focus();
   $('scores').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -108,7 +207,7 @@ function renderHistory() {
 function editButton(text, round, player) {
   const edit = el('button', { type: 'button', textContent: text });
   edit.setAttribute('aria-label', `${round + 1}. kolo, ${state.game.players[player]}: ${text}`);
-  edit.onclick = () => update({ game: g.showRound(state.game, round, player), screen: 'game' });
+  edit.onclick = () => step({ game: g.showRound(state.game, round, player), screen: 'game' });
   return edit;
 }
 
@@ -140,15 +239,28 @@ function standingRows(game) {
 function renderGames() {
   $('games-list').replaceChildren(...state.games.map((game) => el('details', {},
     el('summary', {},
-      el('span', { className: 'name', textContent: `👑 ${g.leaders(game).join(', ')}` }),
-      el('time', { textContent: new Date(game.finished).toLocaleDateString('cs') })),
+      el('span', { className: 'name' }, `👑 ${g.leaders(game).join(', ')}`,
+        el('small', { textContent: g.standings(game).map(({ name, total }) => `${name} ${minus(total)}`).join(' · ') })),
+      el('time', { textContent: new Date(game.finished).toLocaleString('cs', { dateStyle: 'medium', timeStyle: 'short' }) })),
     el('ol', {}, ...standingRows(game)),
-    el('div', { className: 'scroll' }, roundsTable(game, (text) => text)))));
+    el('div', { className: 'scroll' }, roundsTable({ ...game, players: g.everyone(game) }, (text) => text)))));
 }
 
+// Adds a player; tells why when the name already plays. Returns whether the name was added.
 function addPlayer(name) {
-  update(s.addPlayer(state, name));
+  const changed = s.addPlayer(state, name);
+  const added = changed !== state;
+  setUp(changed);
+  $('name-taken').textContent = name && !added ? `${name} už hraje.` : '';
   $('players').lastElementChild?.scrollIntoView({ block: 'nearest' });
+  return added;
+}
+
+function rename(from, to) {
+  const changed = s.renamePlayer(state, from, to);
+  const refused = changed === state && to && to !== from;
+  setUp(changed);
+  $('name-taken').textContent = refused ? `Jméno ${to} už ve hře je.` : '';
 }
 
 // Keeps the screen on only while the game screen is visible. The browser itself drops the lock in the background.
@@ -164,41 +276,64 @@ function keepAwake() {
 }
 
 const play = () => update({ ...s.play(state, Date.now()), screen: 'game' });
+const cancel = () => step({ game: g.cancelCorrection(state.game) });
 
 $('add').onsubmit = (event) => {
   event.preventDefault();
-  addPlayer($('name').value.trim());
-  $('name').value = '';
+  if (addPlayer($('name').value.trim())) $('name').value = '';
   $('name').focus();
 };
-$('limit').oninput = () => update({ game: g.setLimit(state.game, Number($('limit').value)) });
-$('start').onclick = play;
+$('name').oninput = () => {
+  $('name-taken').textContent = '';
+  renderSetup();
+};
+$('limit').oninput = () => setUp({ game: g.setLimit(state.game, Number($('limit').value)) });
+$('target').oninput = () => setUp({ game: g.setTarget(state.game, Number($('target').value)) });
+$('start').onclick = () => {
+  // A name that is typed but not added yet plays too.
+  addPlayer($('name').value.trim());
+  $('name').value = '';
+  $('name-taken').textContent = '';
+  if (state.game.players.length > 0) play();
+};
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
-  update({ ...s.newGame(state, Date.now()), screen: 'game' });
+  step({ ...s.newGame(state, Date.now()), screen: 'game' });
   // Asks the browser not to clear the saved games when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 };
 // gamesFrom: the screen that opened the finished games, so that Zpět returns there.
 for (const past of document.querySelectorAll('.past')) past.onclick = () => update({ screen: 'games', gamesFrom: state.screen });
-$('games-back').onclick = () => update({ screen: state.gamesFrom ?? 'setup' });
+$('games-back').onclick = goBack;
 $('menu').onclick = () => update({ screen: 'setup' });
 $('rounds').onclick = () => update({ screen: 'history' });
 const finish = () => update({ ...s.finish(state, Date.now()), screen: 'results' });
 $('finish').onclick = finish;
-function pressKey(event) {
-  const key = event.target.closest('button')?.dataset.key;
-  if (!key) return;
-  update({ game: key === 'next' ? g.next(state.game) : g.press(state.game, key) });
+$('cancel').onclick = cancel;
+$('undo').onclick = undo;
+function pressKey(key) {
+  if (key) step({ game: key === 'next' ? g.next(state.game) : g.press(state.game, key) });
 }
+const keyOf = (event) => event.target.closest('button')?.dataset.key;
 // Keys react when a finger lands, because a click waits for it to lift and gets lost when two quick taps overlap.
-$('keypad').onpointerdown = (event) => { if (event.button === 0) pressKey(event); };
+$('keypad').onpointerdown = (event) => { if (event.button === 0) pressKey(keyOf(event)); };
 $('keypad').onclick = (event) => {
   // A click without a pointer (detail 0) comes from a keyboard.
-  if (event.detail === 0) pressKey(event);
+  if (event.detail === 0) pressKey(keyOf(event));
   // The results wait for the finger to lift, or it would tap the button that appears under it.
   if (event.target.dataset.key === 'next' && g.isOver(state.game)) finish();
 };
+// The keys of a physical keyboard. Enter on a focused button presses that button instead.
+const KEYBOARD = { Backspace: 'back', '-': 'sign', Enter: 'next' };
+document.addEventListener('keydown', (event) => {
+  if (state.screen !== 'game' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === 'Enter' && (event.repeat || event.target.closest('button'))) return;
+  const key = /^\d$/.test(event.key) ? event.key : KEYBOARD[event.key];
+  pressKey(key);
+  if (key === 'next' && g.isOver(state.game)) finish();
+});
+for (const type of ['pointerdown', 'click']) window.addEventListener(type, ignoreDoubleTap, { capture: true });
+window.addEventListener('popstate', onPopState);
 // The storage event covers a tab that is open, visibilitychange one that slept through the event.
 window.addEventListener('storage', sync);
 document.addEventListener('visibilitychange', sync);

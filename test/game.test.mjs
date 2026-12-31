@@ -43,3 +43,17 @@ test('a tournament is over after its last round, and a higher limit continues it
   assert.deepEqual([g.isOver(over), over.rounds.length], [true, 2]);
   assert.equal(g.next(g.setLimit(over, 3)).round, 2);
 });
+
+test('reaching the target ends the game only after the round is complete', () => {
+  const reached = enter(g.setTarget(g.newGame(['A', 'B']), 9), ['9']);
+  assert.equal(g.isOver(reached), false);
+  assert.equal(g.isOver(enter(reached, ['1'])), true);
+});
+
+test('cancelling a correction restores the round and returns to the current player', () => {
+  const played = enter(g.newGame(['A', 'B']), ['1'], ['2'], ['3']);
+  const edited = type(g.showRound(type(g.showRound(played, 0, 0), ['9']), 0, 1), ['8']);
+  const game = g.cancelCorrection(edited);
+  assert.deepEqual(game.rounds, played.rounds);
+  assert.deepEqual([game.round, game.player], [1, 1]);
+});

@@ -21,10 +21,13 @@
       <input id="name" aria-label="Jméno hráče" placeholder="Jméno" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done">
       <button>Přidat</button>
     </form>
+    <p id="name-taken" role="status"></p>
     <div id="known"></div>
-    <label id="tournament">Turnaj: počet kol
-      <input id="limit" inputmode="numeric" maxlength="2" placeholder="∞" autocomplete="off">
-    </label>
+    <fieldset id="ending">
+      <legend>Kdy hra skončí (nepovinné)</legend>
+      <label>Po kolech <input id="limit" inputmode="numeric" maxlength="2" placeholder="–" autocomplete="off"></label>
+      <label>Do bodů <input id="target" inputmode="numeric" maxlength="4" placeholder="–" autocomplete="off"></label>
+    </fieldset>
     <footer>
       <button type="button" class="past">Odehrané hry</button>
       <button type="button" id="start" class="primary">Hrát</button>
@@ -37,6 +40,7 @@
       <button type="button" id="rounds">Kola</button>
       <button type="button" id="menu">Hráči</button>
       <button type="button" id="finish">Konec</button>
+      <button type="button" id="cancel">Zrušit</button>
     </header>
     <ul id="scores"></ul>
     <div id="keypad">
@@ -52,6 +56,7 @@
       <button type="button" data-key="8">8</button>
       <button type="button" data-key="9">9</button>
       <button type="button" data-key="next" class="primary">Další</button>
+      <button type="button" id="undo" aria-label="Vrátit poslední krok">↶</button>
       <button type="button" data-key="0" class="zero">0</button>
     </div>
   </main>
