@@ -14,7 +14,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 
 - To end the game by itself, set **Po kolech** (number of rounds) or **Do bodů** (total to reach) on the players screen. The game ends when the round is complete. You can change both during a game, for example to add rounds. Empty means no such end.
 - To record the color a player plays with, tap the circle next to the name. The color stays for the next game until you change it, and each finished game keeps its own colors.
-- To draw the colors by chance before a new game, tap **Vylosovat barvy** on the players screen. Tap the circles at the top to leave out colors your game does not have, then tap **Roztočit**. The wheel spins for all players one after another. A color repeats only when there are more players than colors. If you leave before everyone has a color, the previous colors stay.
+- To draw the colors by chance before a new game, tap **Vylosovat barvy** on the players screen. Tap the circles at the top to leave out colors your game does not have, then tap **Losovat**. The balls mix in the drum and one falls to each player. A color repeats only when there are more players than colors. If you leave before everyone has a color, the previous colors stay.
 - To take back the last step, tap **↶**. It also takes back **Nová hra** after you tap **Hrát**. Reloading the app or changing the players forgets the steps.
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.
@@ -26,6 +26,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 
 - Static files with no build step, dependencies or server state. Scores and finished games stay in the browser's `localStorage`, so they do not move to another phone, and clearing the site data deletes them.
 - `game.js` holds the rules of one game. `session.js` holds what happens around it: players, finished games and starting over. Neither touches the DOM or storage, so the tests cover them.
+- `drum.js` moves the balls in the draw of colors.
 - `app.js` draws the state, saves it to `localStorage` after every tap and takes over changes from another open tab.
 - `sw.js` serves the app from a cache. A new version shows on the second start after a deploy. When you add a file, add it to `FILES` there; a test checks it.
 - Paths are relative, because GitHub Pages serves the app under `/pocitadlo/`.

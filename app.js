@@ -1,5 +1,6 @@
 import * as g from './game.js';
 import * as s from './session.js';
+import { createDrum, drop } from './drum.js';
 
 // The key keeps the app's first name, because renaming it would lose saved games.
 const STORE = 'skore';
@@ -17,7 +18,7 @@ const COLORS = {
   white: ['bílá', '#ffffff'],
 };
 
-const SCREENS = { setup: renderSetup, wheel: renderWheel, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
+const SCREENS = { setup: renderSetup, draw: renderDraw, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
 
 // The session plus screen, the id of the visible <main>. notSaved: whether the last save failed.
 let state = load() ?? { ...s.EMPTY, screen: 'setup' };
@@ -114,7 +115,7 @@ function ignoreDoubleTap(event) {
 // How many times Back can be pressed before it leaves the app.
 function depth({ screen, game, gamesFrom }) {
   if (screen === 'games') return gamesFrom === 'results' ? 3 : 1;
-  if (screen === 'wheel') return 1;
+  if (screen === 'draw') return 1;
   if (screen === 'game') return g.isCorrecting(game) ? 2 : 1;
   return screen === 'setup' ? 0 : 2;
 }
@@ -135,7 +136,7 @@ function syncHistory() {
 function goBack() {
   const { screen, game, gamesFrom } = state;
   if (screen === 'games') return update({ screen: gamesFrom ?? 'setup' });
-  if (screen === 'wheel') return update({ screen: 'setup' });
+  if (screen === 'draw') return update({ screen: 'setup' });
   if (screen !== 'game') return play();
   if (g.isCorrecting(game)) return cancel();
   return update({ screen: 'setup' });
@@ -171,40 +172,40 @@ function renderSetup() {
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
 }
 
-// The draw on the screen. colors: what each player got so far, disc: the colors on the wheel, turn: its rotation in degrees.
-const NO_DRAW = { colors: {}, disc: null, turn: 0, spinning: false };
+// The draw on the screen. colors: what each player got so far, run: marks one run of the draw, null before it starts.
+const NO_DRAW = { colors: {}, run: null };
 let draw = NO_DRAW;
+const drum = createDrum($('drum'));
 
 const offeredColors = () => Object.keys(COLORS).filter((color) => !state.unusedColors.includes(color));
 const undrawn = () => state.game.players.filter((name) => !Object.hasOwn(draw.colors, name));
 const colorsToDraw = () => g.colorsLeft(offeredColors(), Object.values(draw.colors));
+const fillDrum = () => drum.fill(colorsToDraw().map((color) => COLORS[color][1]));
 
-function renderWheel() {
+function renderDraw() {
   const offered = offeredColors();
-  const started = draw.disc !== null;
+  const started = draw.run !== null;
   $('offered').replaceChildren(...Object.entries(COLORS).map(([key, [label, css]]) => {
     const toggle = el('button', { type: 'button', ariaLabel: label, ariaPressed: String(offered.includes(key)), disabled: started });
     toggle.style.setProperty('--color', css);
     toggle.onclick = () => toggleColor(key);
     return toggle;
   }));
-  const disc = draw.disc ?? offered;
-  const slice = 360 / disc.length;
-  const slices = disc.map((key, i) => `${COLORS[key][1]} ${i * slice}deg ${(i + 1) * slice}deg`);
-  $('disc').style.background = disc.length > 0 ? `conic-gradient(${slices.join(', ')})` : 'none';
-  $('disc').style.transform = `rotate(${draw.turn}deg)`;
-  $('drawing').replaceChildren(...state.game.players.map((name) => el('li', {},
-    ...colorDot(draw, name),
-    el('span', { className: 'name', textContent: name }),
-    el('span', { textContent: COLORS[draw.colors[name]]?.[0] ?? '' }))));
-  $('spin').disabled = draw.spinning || offered.length === 0;
-  $('spin').textContent = spinLabel();
+  if (!started) fillDrum();
+  $('drawing').replaceChildren(...state.game.players.map((name) => {
+    const color = COLORS[draw.colors[name]];
+    const slot = el('span', { className: color ? 'slot ball' : 'slot' });
+    if (color) slot.style.setProperty('--color', color[1]);
+    return el('li', {}, slot, el('span', { className: 'name', textContent: name }), el('span', { textContent: color?.[0] ?? '' }));
+  }));
+  $('draw-all').disabled = offered.length === 0 || (started && undrawn().length > 0);
+  $('draw-all').textContent = drawLabel();
 }
 
-function spinLabel() {
+function drawLabel() {
   const [name] = undrawn();
   if (name === undefined) return 'Hrát';
-  return draw.spinning ? `Losuje: ${name}` : 'Roztočit';
+  return draw.run ? `Losuje: ${name}` : 'Losovat';
 }
 
 function toggleColor(color) {
@@ -216,47 +217,48 @@ function toggleColor(color) {
   $('offered').children[place].focus();
 }
 
-// Long enough to read who got which color before the next spin.
-const READ_MS = 800;
+// How long the balls tumble before the first one falls and between the others, and how long a fall takes.
+const MIX_MS = 2500;
+const MIX_AGAIN_MS = 600;
+const DROP_MS = 1100;
 
-// Spins for one player after another until everybody has a color or the player leaves the wheel.
+// Mixes the balls and drops one to each player in turn. Stops when the player leaves the screen.
 async function drawAll() {
-  while (await spin()) {
-    const shownDraw = draw;
-    await new Promise((done) => setTimeout(done, READ_MS));
-    if (draw !== shownDraw || state.screen !== 'wheel') return;
+  const run = {};
+  draw = { colors: {}, run };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((done) => setTimeout(done, calm ? 0 : ms));
+  const isOpen = () => draw.run === run && state.screen === 'draw';
+  renderDraw();
+  if (!calm) drum.mix();
+  await wait(MIX_MS);
+  while (isOpen() && undrawn().length > 0) {
+    await dropBall(undrawn()[0], calm ? 0 : DROP_MS, isOpen);
+    if (isOpen() && undrawn().length > 0) await wait(MIX_AGAIN_MS);
   }
+  // Another run may already use the drum.
+  if (draw.run === run) drum.stop();
+  // The game gets the colors all at once, so leaving in the middle keeps the previous ones.
+  if (isOpen()) setUp({ game: { ...state.game, colors: { ...state.game.colors, ...draw.colors } } });
 }
 
-// Draws a color for the next player and returns whether somebody still waits for one. The color is known before the wheel moves; the wheel only stops on it.
-async function spin() {
-  const [name] = undrawn();
-  const disc = colorsToDraw();
-  const winner = Math.floor(Math.random() * disc.length);
-  // The pointer is at the top. The wheel stops anywhere in the slice except close to its edges.
-  const stop = (winner + 0.15 + Math.random() * 0.7) * (360 / disc.length);
-  const spun = { ...draw, disc, turn: 360 - stop, spinning: true };
-  draw = spun;
-  $('drawn').textContent = '';
-  renderWheel();
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const from = { transform: `rotate(${spun.turn - 5 * 360}deg)` };
-  const to = { transform: `rotate(${spun.turn}deg)` };
-  await $('disc').animate([from, to], { duration: calm ? 0 : 2000, easing: 'cubic-bezier(0.1, 0.7, 0.1, 1)' }).finished;
-  // The player left the wheel or started another draw meanwhile.
-  if (draw !== spun || state.screen !== 'wheel') return false;
-  draw = { ...spun, colors: { ...spun.colors, [name]: disc[winner] } };
-  // A single color left needs no spin.
-  while (undrawn().length > 0 && colorsToDraw().length === 1) {
-    draw = { ...draw, colors: { ...draw.colors, [undrawn()[0]]: colorsToDraw()[0] } };
-  }
-  $('drawn').textContent = `${name}: ${COLORS[disc[winner]][0]}`;
-  // The game gets the colors all at once, so leaving in the middle keeps the previous ones.
-  const waiting = undrawn().length > 0;
-  draw = { ...draw, spinning: waiting };
-  if (waiting) renderWheel();
-  else setUp({ game: { ...state.game, colors: { ...state.game.colors, ...draw.colors } } });
-  return waiting;
+// Draws a color for the player and shows its ball fall to their name.
+async function dropBall(name, duration, isOpen) {
+  const colors = colorsToDraw();
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  // All colors are taken, so they go back for the other players.
+  if (drum.isEmpty()) fillDrum();
+  const row = $('drawing').children[state.game.players.indexOf(name)];
+  row.scrollIntoView({ block: 'nearest' });
+  const ball = drum.release(COLORS[color][1]);
+  await drop(ball, $('drum'), row.querySelector('.slot'), duration);
+  ball.remove();
+  if (!isOpen()) return;
+  draw = { ...draw, colors: { ...draw.colors, [name]: color } };
+  $('drawn').textContent = `${name}: ${COLORS[color][0]}`;
+  const { scrollTop } = $('drawing');
+  renderDraw();
+  $('drawing').scrollTop = scrollTop;
 }
 
 // Words that only a screen reader gets.
@@ -434,11 +436,12 @@ $('start').onclick = () => {
 $('draw-colors').onclick = () => {
   addTyped();
   draw = NO_DRAW;
+  drum.stop();
   $('drawn').textContent = '';
-  update({ screen: 'wheel' });
+  update({ screen: 'draw' });
 };
-$('spin').onclick = () => (undrawn().length > 0 ? drawAll() : play());
-$('wheel-back').onclick = goBack;
+$('draw-all').onclick = () => (undrawn().length > 0 ? drawAll() : play());
+$('draw-back').onclick = goBack;
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
   // The finished game is saved first, so new colors and players apply only to the next game.
