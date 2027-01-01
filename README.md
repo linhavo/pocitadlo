@@ -10,11 +10,11 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 2. Type the score of the highlighted player and tap **Další**. For a negative score, tap **±**. For zero, tap only **Další**.
 3. When every player has a score, the next round starts by itself.
 4. When the game is over, tap **Konec** to see the results. They open by themselves when the game reaches the end you set.
-5. Tap **Nová hra** to clear the scores and play again with the same players. The finished game stays in **Odehrané hry**, which opens from the results and from **Hráči**. **Zpět do hry** returns to the game and keeps the scores.
+5. Tap **Nová hra** to save the game and open the players screen. Change the colors or players if you want, then tap **Hrát**. The finished game stays in **Odehrané hry**, which opens from the results and from **Hráči**. **Zpět do hry** returns to the game and keeps the scores.
 
 - To end the game by itself, set **Po kolech** (number of rounds) or **Do bodů** (total to reach) on the players screen. The game ends when the round is complete. You can change both during a game, for example to add rounds. Empty means no such end.
 - To record the color a player plays with, tap the circle next to the name. The color stays for the next game until you change it, and each finished game keeps its own colors.
-- To take back the last step, tap **↶**. It also takes back **Nová hra**. Reloading the app or changing the players forgets the steps.
+- To take back the last step, tap **↶**. It also takes back **Nová hra** after you tap **Hrát**. Reloading the app or changing the players forgets the steps.
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.
 - To correct a score, tap it in that table, type the new score and tap **Uložit**. To keep the old score of an earlier round, tap **Zrušit**.

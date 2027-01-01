@@ -328,14 +328,17 @@ $('limit').oninput = () => setUp({ game: g.setLimit(state.game, Number($('limit'
 $('target').oninput = () => setUp({ game: g.setTarget(state.game, Number($('target').value)) });
 $('start').onclick = () => {
   // A name that is typed but not added yet plays too.
-  addPlayer($('name').value.trim());
+  const typed = $('name').value.trim();
+  // Adding forgets the undo steps, so without a name Undo can still take back Nová hra.
+  if (typed) addPlayer(typed);
   $('name').value = '';
   $('name-taken').textContent = '';
   if (state.game.players.length > 0) play();
 };
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
-  step({ ...s.newGame(state, Date.now()), screen: 'game' });
+  // The finished game is saved first, so new colors and players apply only to the next game.
+  step({ ...s.newGame(state, Date.now()), screen: 'setup' });
   // Asks the browser not to clear the saved games when it runs low on space.
   navigator.storage?.persist?.().catch(() => {});
 };
