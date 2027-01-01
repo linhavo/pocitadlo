@@ -14,7 +14,7 @@ Open it at <https://linhavo.github.io/pocitadlo/> and add it to the home screen.
 
 - To end the game by itself, set **Po kolech** (number of rounds) or **Do bodů** (total to reach) on the players screen. The game ends when the round is complete. You can change both during a game, for example to add rounds. Empty means no such end.
 - To record the color a player plays with, tap the circle next to the name. The color stays for the next game until you change it, and each finished game keeps its own colors.
-- To draw the colors by chance before a new game, tap **Vylosovat barvy** on the players screen. Tap the circles at the top to leave out colors your game does not have, then spin the wheel for each player. A color repeats only when there are more players than colors. If you leave before everyone has a color, the previous colors stay.
+- To draw the colors by chance before a new game, tap **Vylosovat barvy** on the players screen. Tap the circles at the top to leave out colors your game does not have, then tap **Roztočit**. The wheel spins for all players one after another. A color repeats only when there are more players than colors. If you leave before everyone has a color, the previous colors stay.
 - To take back the last step, tap **↶**. It also takes back **Nová hra** after you tap **Hrát**. Reloading the app or changing the players forgets the steps.
 - To enter scores out of order, tap a player.
 - To see all rounds, tap **Kola**. The results show the same table.

@@ -203,7 +203,8 @@ function renderWheel() {
 
 function spinLabel() {
   const [name] = undrawn();
-  return name === undefined ? 'Hrát' : `Roztočit: ${name}`;
+  if (name === undefined) return 'Hrát';
+  return draw.spinning ? `Losuje: ${name}` : 'Roztočit';
 }
 
 function toggleColor(color) {
@@ -215,7 +216,19 @@ function toggleColor(color) {
   $('offered').children[place].focus();
 }
 
-// Draws a color for the next player. The color is known before the wheel moves; the wheel only stops on it.
+// Long enough to read who got which color before the next spin.
+const READ_MS = 800;
+
+// Spins for one player after another until everybody has a color or the player leaves the wheel.
+async function drawAll() {
+  while (await spin()) {
+    const shownDraw = draw;
+    await new Promise((done) => setTimeout(done, READ_MS));
+    if (draw !== shownDraw || state.screen !== 'wheel') return;
+  }
+}
+
+// Draws a color for the next player and returns whether somebody still waits for one. The color is known before the wheel moves; the wheel only stops on it.
 async function spin() {
   const [name] = undrawn();
   const disc = colorsToDraw();
@@ -229,18 +242,21 @@ async function spin() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const from = { transform: `rotate(${spun.turn - 5 * 360}deg)` };
   const to = { transform: `rotate(${spun.turn}deg)` };
-  await $('disc').animate([from, to], { duration: calm ? 0 : 3000, easing: 'cubic-bezier(0.1, 0.7, 0.1, 1)' }).finished;
+  await $('disc').animate([from, to], { duration: calm ? 0 : 2000, easing: 'cubic-bezier(0.1, 0.7, 0.1, 1)' }).finished;
   // The player left the wheel or started another draw meanwhile.
-  if (draw !== spun || state.screen !== 'wheel') return;
-  draw = { ...spun, colors: { ...spun.colors, [name]: disc[winner] }, spinning: false };
+  if (draw !== spun || state.screen !== 'wheel') return false;
+  draw = { ...spun, colors: { ...spun.colors, [name]: disc[winner] } };
   // A single color left needs no spin.
   while (undrawn().length > 0 && colorsToDraw().length === 1) {
     draw = { ...draw, colors: { ...draw.colors, [undrawn()[0]]: colorsToDraw()[0] } };
   }
   $('drawn').textContent = `${name}: ${COLORS[disc[winner]][0]}`;
   // The game gets the colors all at once, so leaving in the middle keeps the previous ones.
-  if (undrawn().length === 0) setUp({ game: { ...state.game, colors: { ...state.game.colors, ...draw.colors } } });
-  else renderWheel();
+  const waiting = undrawn().length > 0;
+  draw = { ...draw, spinning: waiting };
+  if (waiting) renderWheel();
+  else setUp({ game: { ...state.game, colors: { ...state.game.colors, ...draw.colors } } });
+  return waiting;
 }
 
 // Words that only a screen reader gets.
@@ -421,7 +437,7 @@ $('draw-colors').onclick = () => {
   $('drawn').textContent = '';
   update({ screen: 'wheel' });
 };
-$('spin').onclick = () => (undrawn().length > 0 ? spin() : play());
+$('spin').onclick = () => (undrawn().length > 0 ? drawAll() : play());
 $('wheel-back').onclick = goBack;
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
