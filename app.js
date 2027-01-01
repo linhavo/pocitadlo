@@ -17,7 +17,7 @@ const COLORS = {
   white: ['bílá', '#ffffff'],
 };
 
-const SCREENS = { setup: renderSetup, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
+const SCREENS = { setup: renderSetup, wheel: renderWheel, game: renderGame, history: renderHistory, results: renderResults, games: renderGames };
 
 // The session plus screen, the id of the visible <main>. notSaved: whether the last save failed.
 let state = load() ?? { ...s.EMPTY, screen: 'setup' };
@@ -114,6 +114,7 @@ function ignoreDoubleTap(event) {
 // How many times Back can be pressed before it leaves the app.
 function depth({ screen, game, gamesFrom }) {
   if (screen === 'games') return gamesFrom === 'results' ? 3 : 1;
+  if (screen === 'wheel') return 1;
   if (screen === 'game') return g.isCorrecting(game) ? 2 : 1;
   return screen === 'setup' ? 0 : 2;
 }
@@ -134,6 +135,7 @@ function syncHistory() {
 function goBack() {
   const { screen, game, gamesFrom } = state;
   if (screen === 'games') return update({ screen: gamesFrom ?? 'setup' });
+  if (screen === 'wheel') return update({ screen: 'setup' });
   if (screen !== 'game') return play();
   if (g.isCorrecting(game)) return cancel();
   return update({ screen: 'setup' });
@@ -163,8 +165,82 @@ function renderSetup() {
   for (const end of ['limit', 'target']) {
     if (Number($(end).value) !== (game[end] ?? 0)) $(end).value = game[end] ?? '';
   }
+  // The draw is for a new game, because a game with scores already has its colors.
+  $('draw-colors').hidden = game.players.length === 0 || g.hasScores(game);
   $('start').disabled = game.players.length === 0 && $('name').value.trim() === '';
   $('start').textContent = g.hasScores(game) ? 'Pokračovat ve hře' : 'Hrát';
+}
+
+// The draw on the screen. colors: what each player got so far, disc: the colors on the wheel, turn: its rotation in degrees.
+const NO_DRAW = { colors: {}, disc: null, turn: 0, spinning: false };
+let draw = NO_DRAW;
+
+const offeredColors = () => Object.keys(COLORS).filter((color) => !state.unusedColors.includes(color));
+const undrawn = () => state.game.players.filter((name) => !Object.hasOwn(draw.colors, name));
+const colorsToDraw = () => g.colorsLeft(offeredColors(), Object.values(draw.colors));
+
+function renderWheel() {
+  const offered = offeredColors();
+  const started = draw.disc !== null;
+  $('offered').replaceChildren(...Object.entries(COLORS).map(([key, [label, css]]) => {
+    const toggle = el('button', { type: 'button', ariaLabel: label, ariaPressed: String(offered.includes(key)), disabled: started });
+    toggle.style.setProperty('--color', css);
+    toggle.onclick = () => toggleColor(key);
+    return toggle;
+  }));
+  const disc = draw.disc ?? offered;
+  const slice = 360 / disc.length;
+  const slices = disc.map((key, i) => `${COLORS[key][1]} ${i * slice}deg ${(i + 1) * slice}deg`);
+  $('disc').style.background = disc.length > 0 ? `conic-gradient(${slices.join(', ')})` : 'none';
+  $('disc').style.transform = `rotate(${draw.turn}deg)`;
+  $('drawing').replaceChildren(...state.game.players.map((name) => el('li', {},
+    ...colorDot(draw, name),
+    el('span', { className: 'name', textContent: name }),
+    el('span', { textContent: COLORS[draw.colors[name]]?.[0] ?? '' }))));
+  $('spin').disabled = draw.spinning || offered.length === 0;
+  $('spin').textContent = spinLabel();
+}
+
+function spinLabel() {
+  const [name] = undrawn();
+  return name === undefined ? 'Hrát' : `Roztočit: ${name}`;
+}
+
+function toggleColor(color) {
+  const { unusedColors } = state;
+  const others = unusedColors.filter((other) => other !== color);
+  const place = Object.keys(COLORS).indexOf(color);
+  update({ unusedColors: others.length < unusedColors.length ? others : [...others, color] });
+  // The buttons are new elements, so a keyboard user would lose their place.
+  $('offered').children[place].focus();
+}
+
+// Draws a color for the next player. The color is known before the wheel moves; the wheel only stops on it.
+async function spin() {
+  const [name] = undrawn();
+  const disc = colorsToDraw();
+  const winner = Math.floor(Math.random() * disc.length);
+  // The pointer is at the top. The wheel stops anywhere in the slice except close to its edges.
+  const stop = (winner + 0.15 + Math.random() * 0.7) * (360 / disc.length);
+  const spun = { ...draw, disc, turn: 360 - stop, spinning: true };
+  draw = spun;
+  $('drawn').textContent = '';
+  renderWheel();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = { transform: `rotate(${spun.turn - 5 * 360}deg)` };
+  const to = { transform: `rotate(${spun.turn}deg)` };
+  await $('disc').animate([from, to], { duration: calm ? 0 : 3000, easing: 'cubic-bezier(0.1, 0.7, 0.1, 1)' }).finished;
+  // The player left the wheel or started another draw meanwhile.
+  if (draw !== spun || state.screen !== 'wheel') return;
+  draw = { ...spun, colors: { ...spun.colors, [name]: disc[winner] }, spinning: false };
+  // A single color left needs no spin.
+  while (undrawn().length > 0 && colorsToDraw().length === 1) {
+    draw = { ...draw, colors: { ...draw.colors, [undrawn()[0]]: colorsToDraw()[0] } };
+  }
+  $('drawn').textContent = `${name}: ${COLORS[disc[winner]][0]}`;
+  // The game gets the colors all at once, so leaving in the middle keeps the previous ones.
+  if (undrawn().length === 0) setUp({ game: { ...state.game, colors: { ...state.game.colors, ...draw.colors } } });
+  else renderWheel();
 }
 
 // Words that only a screen reader gets.
@@ -312,6 +388,15 @@ function keepAwake() {
   lock = null;
 }
 
+// A name that is typed but not added yet plays too.
+function addTyped() {
+  const typed = $('name').value.trim();
+  // Adding forgets the undo steps, so without a name Undo can still take back Nová hra.
+  if (typed) addPlayer(typed);
+  $('name').value = '';
+  $('name-taken').textContent = '';
+}
+
 const play = () => update({ ...s.play(state, Date.now()), screen: 'game' });
 const cancel = () => step({ game: g.cancelCorrection(state.game) });
 
@@ -327,14 +412,17 @@ $('name').oninput = () => {
 $('limit').oninput = () => setUp({ game: g.setLimit(state.game, Number($('limit').value)) });
 $('target').oninput = () => setUp({ game: g.setTarget(state.game, Number($('target').value)) });
 $('start').onclick = () => {
-  // A name that is typed but not added yet plays too.
-  const typed = $('name').value.trim();
-  // Adding forgets the undo steps, so without a name Undo can still take back Nová hra.
-  if (typed) addPlayer(typed);
-  $('name').value = '';
-  $('name-taken').textContent = '';
+  addTyped();
   if (state.game.players.length > 0) play();
 };
+$('draw-colors').onclick = () => {
+  addTyped();
+  draw = NO_DRAW;
+  $('drawn').textContent = '';
+  update({ screen: 'wheel' });
+};
+$('spin').onclick = () => (undrawn().length > 0 ? spin() : play());
+$('wheel-back').onclick = goBack;
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
   // The finished game is saved first, so new colors and players apply only to the next game.

@@ -3,7 +3,8 @@
 import * as g from './game.js';
 
 // known: names offered for the next game. games: finished games, newest first. finished: when the current game was last ended.
-export const EMPTY = { game: g.newGame([]), known: [], games: [], finished: null };
+// unusedColors: colors left out of the draw, because the game on the table does not have them.
+export const EMPTY = { game: g.newGame([]), known: [], games: [], finished: null, unusedColors: [] };
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const isRound = (value) => value !== null && typeof value === 'object';
@@ -19,6 +20,7 @@ export function restore(saved) {
     game: hasPosition(game) ? game : g.showRound(game, game.rounds.length - 1, 0),
     known: list(saved?.known),
     games: list(saved?.games).filter(isGame),
+    unusedColors: list(saved?.unusedColors),
   };
 }
 

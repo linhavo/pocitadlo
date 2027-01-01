@@ -57,3 +57,8 @@ test('cancelling a correction restores the round and returns to the current play
   assert.deepEqual(game.rounds, played.rounds);
   assert.deepEqual([game.round, game.player], [1, 1]);
 });
+
+test('a drawn color repeats only after all the others are taken', () => {
+  assert.deepEqual(g.colorsLeft(['red', 'blue'], ['red']), ['blue']);
+  assert.deepEqual(g.colorsLeft(['red', 'blue'], ['red', 'blue']), ['red', 'blue']);
+});

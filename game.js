@@ -145,6 +145,13 @@ export function setColor(game, name, color) {
   return { ...game, colors: color ? { ...others, [name]: color } : others };
 }
 
+// The offered colors that the fewest players have, so a color repeats only after all the others are taken.
+export function colorsLeft(offered, taken) {
+  const uses = (color) => taken.filter((other) => other === color).length;
+  const fewest = Math.min(...offered.map(uses));
+  return offered.filter((color) => uses(color) === fewest);
+}
+
 // Renames a player together with their scores and color.
 export function renamePlayer(game, from, to) {
   const rename = (name) => (name === from ? to : name);
