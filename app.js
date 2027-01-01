@@ -1,6 +1,7 @@
 import * as g from './game.js';
 import * as s from './session.js';
 import { createDrum, drop } from './drum.js';
+import { resultsImage } from './image.js';
 
 // The key keeps the app's first name, because renaming it would lose saved games.
 const STORE = 'skore';
@@ -358,10 +359,12 @@ function renderResults() {
   $('standings').replaceChildren(...standingRows(state.game));
 }
 
+const placeText = (place) => (place === 1 ? '👑' : `${place}.`);
+
 function standingRows(game) {
   return g.standings(game).map(({ name, total, place }) =>
     el('li', { className: place === 1 ? 'row leads' : 'row' },
-      el('span', { className: 'place', textContent: place === 1 ? '👑' : `${place}.` }),
+      el('span', { className: 'place', textContent: placeText(place) }),
       ...colorDot(game, name),
       el('span', { className: 'name', textContent: name }),
       el('span', { className: 'total', textContent: minus(total) })));
@@ -372,9 +375,34 @@ function renderGames() {
     el('summary', {},
       el('span', { className: 'name' }, `👑 ${g.leaders(game).join(', ')}`,
         el('small', { textContent: g.standings(game).map(({ name, total }) => `${name} ${minus(total)}`).join(' · ') })),
-      el('time', { textContent: new Date(game.finished).toLocaleString('cs', { dateStyle: 'medium', timeStyle: 'short' }) })),
+      el('time', { textContent: finishedText(game) })),
     el('ol', {}, ...standingRows(game)),
-    el('div', { className: 'scroll' }, roundsTable({ ...game, players: g.everyone(game) }, (text) => text)))));
+    el('div', { className: 'scroll' }, roundsTable({ ...game, players: g.everyone(game) }, (text) => text)),
+    el('button', { type: 'button', className: 'share', textContent: 'Sdílet obrázek', onclick: () => shareResults(game) }))));
+}
+
+const finishedText = ({ finished }) => new Date(finished).toLocaleString('cs', { dateStyle: 'medium', timeStyle: 'short' });
+
+// Opens the share menu of the phone with a picture of the results. A browser that cannot share files downloads it.
+async function shareResults(game) {
+  const rows = g.standings(game).map(({ name, total, place }) => (
+    { place: placeText(place), name, total: minus(total), color: COLORS[g.colorOf(game, name)]?.[1], leads: place === 1 }));
+  const picture = await resultsImage('Výsledky', finishedText(game), rows);
+  const file = new File([picture], 'pocitadlo-vysledky.png', { type: picture.type });
+  if (!navigator.canShare?.({ files: [file] })) return download(file);
+  try {
+    await navigator.share({ files: [file] });
+  } catch (error) {
+    // AbortError means that the user closed the share menu.
+    if (error.name !== 'AbortError') download(file);
+  }
+}
+
+function download(file) {
+  const href = URL.createObjectURL(file);
+  el('a', { href, download: file.name }).click();
+  // The browser still reads the file after the click.
+  setTimeout(() => URL.revokeObjectURL(href), 60000);
 }
 
 // Adds a player; tells why when the name already plays. Returns whether the name was added.

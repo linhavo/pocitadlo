@@ -1,6 +1,6 @@
 // Serves the app from the cache, so it opens without a signal, and refreshes the cache for the next start.
 const CACHE = 'skore';
-const FILES = ['./', 'style.css', 'app.js', 'game.js', 'session.js', 'drum.js', 'manifest.webmanifest', 'icons/icon-192.png'];
+const FILES = ['./', 'style.css', 'app.js', 'game.js', 'session.js', 'drum.js', 'image.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 // Long enough for a page to load all its files from the cache before a refresh replaces them.
 const LOAD_MS = 3000;
