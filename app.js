@@ -470,6 +470,7 @@ $('draw-colors').onclick = () => {
 };
 $('draw-all').onclick = () => (undrawn().length > 0 ? drawAll() : play());
 $('draw-back').onclick = goBack;
+$('share').onclick = () => shareResults({ ...state.game, finished: state.finished ?? Date.now() });
 for (const back of document.querySelectorAll('.back')) back.onclick = play;
 $('again').onclick = () => {
   // The finished game is saved first, so new colors and players apply only to the next game.

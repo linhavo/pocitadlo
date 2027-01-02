@@ -171,6 +171,11 @@ tr > :first-child { left: 0; min-width: 48px; position: sticky; background: var(
 thead :first-child, tfoot :first-child { z-index: 1; }
 
 /* Results */
+/* Two columns, so that the buttons leave room for the results. */
+#results footer { grid-template-columns: 1fr 1fr; }
+#results footer button { padding: 0 8px; }
+/* Without finished games there is no button next to this one. */
+#results .back:has(+ [hidden]) { grid-column: span 2; }
 #results-table { margin-top: 24px; }
 /* Totals pinned here would show without the names above them. */
 #results-table tfoot > tr > * { bottom: auto; }
